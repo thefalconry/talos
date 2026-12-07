@@ -3,6 +3,7 @@
 
 #include "core/Math.h"
 
+#include <QHash>
 #include <QRegularExpression>
 
 namespace talos::markdown {
@@ -58,6 +59,43 @@ QString escapeMarkup(const QString &text)
     return out;
 }
 
+/// Where the run of @p run underscores at @p at, which opens emphasis,
+/// closes it, or -1. Qt reads underscores as underline, not emphasis.
+qsizetype underscoreClose(const QString &text, qsizetype at, int run)
+{
+    const qsizetype n = text.size();
+    if (run > 3 || at + run >= n || text.at(at + run).isSpace() || text.at(at + run) == u'_')
+        return -1;
+    if (at > 0 && text.at(at - 1).isLetterOrNumber())
+        return -1;
+    // Inside a link's address the underscores are part of it.
+    const qsizetype word = qMax(text.lastIndexOf(u' ', at), text.lastIndexOf(u'\n', at)) + 1;
+    const QStringView before = QStringView(text).sliced(word, at - word);
+    if (before.contains(u"://"_s) || before.contains(u"]("_s))
+        return -1;
+    for (qsizetype j = at + run; j < n && j - at <= 1000;) {
+        const QChar d = text.at(j);
+        if (d == u'`')
+            return -1;
+        if (d == u'\\') {
+            j += 2;
+            continue;
+        }
+        if (d != u'_') {
+            ++j;
+            continue;
+        }
+        int r = 1;
+        while (j + r < n && text.at(j + r) == u'_')
+            ++r;
+        if (r == run && !text.at(j - 1).isSpace()
+            && (j + r >= n || !text.at(j + r).isLetterOrNumber()))
+            return j;
+        j += r;
+    }
+    return -1;
+}
+
 /// Make prose safe to hand to a rich-text item.
 ///
 /// The text item would fetch every image the Markdown names, and render any
@@ -74,8 +112,14 @@ QString disarm(const QString &text)
     out.reserve(text.size() + 16);
     qsizetype i = 0;
     const qsizetype n = text.size();
+    QHash<qsizetype, int> emphasisEnds;
     while (i < n) {
         const QChar c = text.at(i);
+        if (const int run = emphasisEnds.take(i)) {
+            out += QString(run, u'*');
+            i += run;
+            continue;
+        }
         if (c == u'`') {
             // A code span: a run of backticks up to the next run of the
             // same length. Without one, the backticks are just characters.
@@ -142,6 +186,17 @@ QString disarm(const QString &text)
             out += c;
             out += text.at(i + 1);
             i += 2;
+            continue;
+        }
+        if (c == u'_') {
+            int run = 1;
+            while (i + run < n && text.at(i + run) == u'_')
+                ++run;
+            const qsizetype close = underscoreClose(text, i, run);
+            out += QString(run, close < 0 ? u'_' : u'*');
+            if (close >= 0)
+                emphasisEnds.insert(close, run);
+            i += run;
             continue;
         }
         if (c == u'!') {
@@ -253,12 +308,38 @@ QList<QStringList> paragraphs(const QStringList &lines)
     return out;
 }
 
+/// A line break in a message is meant, as in any chat: Markdown would run
+/// the lines of a paragraph together. Tables and underlined headings keep
+/// their lines as they are.
+QStringList keepLineBreaks(QStringList lines)
+{
+    static const QRegularExpression tableRule(
+        u"^\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)+\\|?\\s*$"_s);
+    static const QRegularExpression underline(u"^ {0,3}(=+|-+)\\s*$"_s);
+    static const QRegularExpression block(u"^ {0,3}(#{1,6}(\\s|$)|>|\\[[^\\]]+\\]:)"_s);
+    for (const QString &line : lines) {
+        if (tableRule.match(line).hasMatch())
+            return lines;
+    }
+    for (qsizetype i = 0; i + 1 < lines.size(); ++i) {
+        const QString &line = lines.at(i);
+        const QString &next = lines.at(i + 1);
+        if (line.trimmed().isEmpty() || next.trimmed().isEmpty() || line.endsWith(u"  "_s)
+            || line.endsWith(u'\\') || block.match(line).hasMatch()
+            || underline.match(next).hasMatch() || block.match(next).hasMatch()
+            || startsListItem(next))
+            continue;
+        lines[i] += u"  "_s;
+    }
+    return lines;
+}
+
 void pushText(QVariantList &blocks, QStringList &lines)
 {
     const QList<QStringList> pieces = paragraphs(lines);
     lines.clear();
     for (const QStringList &piece : pieces) {
-        const QString text = disarm(piece.join(u'\n').trimmed());
+        const QString text = disarm(keepLineBreaks(piece).join(u'\n').trimmed());
         if (!text.isEmpty())
             blocks.append(QVariantMap{{u"type"_s, u"text"_s}, {u"text"_s, text}});
     }

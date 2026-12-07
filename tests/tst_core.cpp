@@ -323,6 +323,27 @@ private slots:
         QCOMPARE(blocks.value(0).toMap().value(u"code"_s).toString(), u"<img src=x>"_s);
     }
 
+    void markdownAsWritten()
+    {
+        const auto prose = [](const QString &text) {
+            return markdown::split(text).value(0).toMap().value(u"text"_s).toString();
+        };
+        // Each line of a message stays a line, and underscores emphasise
+        // the way they do everywhere else rather than underline.
+        QCOMPARE(prose(u"_All models_\n`5h  ██  42%` resets in 2h"_s),
+                 u"*All models*  \n`5h  ██  42%` resets in 2h"_s);
+        QCOMPARE(prose(u"__bold__, snake_case_name, `_code_`, https://x.org/a_b_c "
+                       "and [l](http://x/_y_)"_s),
+                 u"**bold**, snake_case_name, `_code_`, https://x.org/a_b_c "
+                 "and [l](http://x/_y_)"_s);
+        QCOMPARE(prose(u"a_ stray _ one"_s), u"a_ stray _ one"_s);
+        // Tables, headings and lists are left to Markdown.
+        QCOMPARE(prose(u"| a | b |\n|---|---|\n| 1 | 2 |"_s), u"| a | b |\n|---|---|\n| 1 | 2 |"_s);
+        QCOMPARE(prose(u"Title\n====="_s), u"Title\n====="_s);
+        QCOMPARE(prose(u"# Head\nbody"_s), u"# Head\nbody"_s);
+        QCOMPARE(prose(u"Steps:\n- one\n  more\n- two"_s), u"Steps:\n- one  \n  more\n- two"_s);
+    }
+
     void mathAsText()
     {
         QCOMPARE(math::toUnicode(u"\\alpha^2 + \\frac{1}{n}"_s), u"α² + 1/n"_s);
@@ -428,7 +449,7 @@ private slots:
             return out;
         };
         QCOMPARE(texts(u"# Title\n\nFirst.\nStill first.\n\n\nSecond."_s),
-                 (QStringList{u"# Title"_s, u"First.\nStill first."_s, u"Second."_s}));
+                 (QStringList{u"# Title"_s, u"First.  \nStill first."_s, u"Second."_s}));
         QCOMPARE(texts(u"Steps:\n1. one\n\n2. two\n\n   under two\n\nAfter."_s),
                  (QStringList{u"Steps:\n1. one\n\n2. two\n\n   under two"_s, u"After."_s}));
         QCOMPARE(texts(u"> a\n\n> b\n\nplain\n\n- x\n\n- y"_s),
