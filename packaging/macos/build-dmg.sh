@@ -40,7 +40,6 @@ say() { printf '\n==> %s\n' "$*"; }
 
 say "Building Talos $version ($arch)"
 cmake -S "$root" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DTALOS_BUILD_TESTS=OFF \
-    -DTALOS_UPDATE_REPO="${TALOS_UPDATE_REPO:-thefalconry/talos}" \
     ${CMAKE_PREFIX_PATH:+-DCMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH"} >/dev/null
 cmake --build "$build"
 

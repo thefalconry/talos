@@ -88,7 +88,6 @@ rm -rf "$build/android-build/libs"
 "$qt_android/bin/qt-cmake" -S "$tree" -B "$build" -G Ninja \
     -DQT_HOST_PATH="$qt_host" -DANDROID_SDK_ROOT="$sdk" -DANDROID_NDK_ROOT="$ndk" \
     -DCMAKE_BUILD_TYPE=Release -DTALOS_BUILD_TESTS=OFF \
-    -DTALOS_UPDATE_REPO="${TALOS_UPDATE_REPO:-thefalconry/talos}" \
     -DTALOS_ANDROID_ID="${TALOS_ANDROID_ID:-dev.talos.client}" \
     -DTALOS_ANDROID_OPENSSL_DIR="$openssl"
 cmake --build "$build"

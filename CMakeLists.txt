@@ -17,9 +17,14 @@ if(APPLE)
     set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
 endif()
 
-# GitHub "owner/repo" whose releases the in-app updater watches. Empty
-# disables the check until the user sets one in Settings.
-set(TALOS_UPDATE_REPO "" CACHE STRING "GitHub owner/repo for client updates")
+# GitHub "owner/repo" whose releases the in-app updater watches.
+set(TALOS_UPDATE_REPO "thefalconry/talos" CACHE STRING "GitHub owner/repo for client updates")
+if(TALOS_UPDATE_REPO STREQUAL "")
+    set(TALOS_UPDATE_REPO "thefalconry/talos" CACHE STRING "GitHub owner/repo for client updates" FORCE)
+endif()
+if(NOT TALOS_UPDATE_REPO MATCHES "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    message(FATAL_ERROR "TALOS_UPDATE_REPO must be a GitHub owner/repo")
+endif()
 option(TALOS_BUILD_TESTS "Build the unit tests" ON)
 # The Android application id. A different one installs beside the real app,
 # for trying a build on a phone without touching the copy in use there.

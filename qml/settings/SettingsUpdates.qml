@@ -21,11 +21,9 @@ Pane {
                  : pane.up.state === "downloading" ? qsTr("Downloading %1…").arg(pane.up.assetName)
                  : pane.up.state === "installing" ? qsTr("Installing version %1…").arg(pane.latest)
                  : pane.up.state === "checking" ? qsTr("Checking…")
-                 : pane.up.state === "unconfigured" ? qsTr("No update source is set")
                  : pane.up.state === "error" ? qsTr("The update check failed")
                  : qsTr("Talos %1").arg(pane.up.currentVersion)
             subtitle: pane.up.state === "error" ? pane.up.error
-                    : pane.up.state === "unconfigured" ? qsTr("You are on %1. Name the repository that publishes this app's releases below.").arg(pane.up.currentVersion)
                     : pane.up.state === "ready"
                       ? (pane.up.error !== "" ? pane.up.error
                          : pane.up.verified ? qsTr("Checked against the release's published SHA-256.")
@@ -109,16 +107,6 @@ Pane {
             TSwitch {
                 checked: App.prefs.updateAutoCheck
                 onToggled: App.prefs.updateAutoCheck = checked
-            }
-        }
-        SettingRow {
-            title: qsTr("Release repository")
-            subtitle: qsTr("GitHub owner/name whose releases carry this app.")
-            TField {
-                implicitWidth: 220
-                text: App.prefs.updateRepo
-                placeholderText: "owner/repository"
-                onEditingFinished: App.prefs.updateRepo = text.trim()
             }
         }
     }

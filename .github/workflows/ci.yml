@@ -12,9 +12,6 @@ on:
 permissions:
   contents: write
 
-env:
-  TALOS_UPDATE_REPO: thefalconry/talos
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -86,8 +83,7 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DTALOS_BUILD_TESTS=ON \
-            -DTALOS_UPDATE_REPO=thefalconry/talos
+            -DTALOS_BUILD_TESTS=ON
           cmake --build build
 
       - name: Run tests
@@ -119,8 +115,7 @@ jobs:
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DTALOS_BUILD_TESTS=OFF \
-            -DCMAKE_SKIP_INSTALL_RPATH=ON \
-            -DTALOS_UPDATE_REPO=thefalconry/talos
+            -DCMAKE_SKIP_INSTALL_RPATH=ON
           cmake --build build --target talos
 
       - name: Build Debian package
@@ -205,8 +200,7 @@ jobs:
           fi
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DTALOS_BUILD_TESTS=ON \
-            -DTALOS_UPDATE_REPO=thefalconry/talos
+            -DTALOS_BUILD_TESTS=ON
           cmake --build build
           # QtTest's Windows output never reaches the log, so a failure is
           # run again with its results in a file.
@@ -313,8 +307,7 @@ jobs:
           export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix openssl@3)/lib:${DYLD_FALLBACK_LIBRARY_PATH:-}"
           cmake -S . -B build-tests -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DTALOS_BUILD_TESTS=ON \
-            -DTALOS_UPDATE_REPO=thefalconry/talos
+            -DTALOS_BUILD_TESTS=ON
           cmake --build build-tests
           ctest --test-dir build-tests --output-on-failure
 

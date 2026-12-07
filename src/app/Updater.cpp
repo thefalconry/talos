@@ -34,7 +34,7 @@ using namespace Qt::StringLiterals;
 Updater::Updater(Store *store, QObject *parent) : QObject(parent), m_store(store)
 {
     m_nam.setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
-    m_state = repo().isEmpty() ? u"unconfigured"_s : u"idle"_s;
+    m_state = u"idle"_s;
 
     // On launch (after things settle) and every six hours.
     m_timer.setInterval(6 * 3600 * 1000);
@@ -48,19 +48,6 @@ Updater::Updater(Store *store, QObject *parent) : QObject(parent), m_store(store
         if (m_store->prefBool(u"updateAutoCheck"_s) && m_state == "idle"_L1)
             check(false);
     });
-    connect(m_store, &Store::prefChanged, this, [this](const QString &key) {
-        if (key != "updateRepo"_L1 || m_state == "downloading"_L1 || m_state == "installing"_L1)
-            return;
-        m_latest.clear();
-        set(repo().isEmpty() ? u"unconfigured"_s : u"idle"_s);
-    });
-}
-
-QString Updater::repo() const
-{
-    static const QRegularExpression shape(u"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"_s);
-    const QString r = m_store->prefString(u"updateRepo"_s).trimmed();
-    return shape.match(r).hasMatch() ? r : QString();
 }
 
 QString Updater::assetSize() const
@@ -170,15 +157,10 @@ void Updater::skip()
 
 void Updater::check(bool asked)
 {
-    const QString r = repo();
-    if (r.isEmpty()) {
-        set(u"unconfigured"_s);
-        return;
-    }
     if (m_state == "checking"_L1 || m_state == "downloading"_L1 || m_state == "installing"_L1)
         return;
     set(u"checking"_s);
-    QNetworkRequest req(QUrl(u"https://api.github.com/repos/%1/releases/latest"_s.arg(r)));
+    QNetworkRequest req(QUrl(u"https://api.github.com/repos/" TALOS_UPDATE_REPO "/releases/latest"_s));
     req.setRawHeader("Accept", "application/vnd.github+json");
     req.setHeader(QNetworkRequest::UserAgentHeader, u"talos/" TALOS_VERSION ""_s);
     req.setTransferTimeout(15'000);
@@ -463,8 +445,8 @@ void Updater::openReleasePage()
 {
     if (!m_releaseUrl.isEmpty())
         QDesktopServices::openUrl(QUrl(m_releaseUrl));
-    else if (!repo().isEmpty())
-        QDesktopServices::openUrl(QUrl(u"https://github.com/%1/releases"_s.arg(repo())));
+    else
+        QDesktopServices::openUrl(QUrl(u"https://github.com/" TALOS_UPDATE_REPO "/releases"_s));
 }
 
 } // namespace talos
