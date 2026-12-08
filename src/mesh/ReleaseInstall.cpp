@@ -67,6 +67,33 @@ QString tail(const QString &out)
 }
 
 #if defined(Q_OS_MACOS)
+const QString diskutil = u"/usr/sbin/diskutil"_s;
+const QString hdiutil = u"/usr/bin/hdiutil"_s;
+
+/// `diskutil image` supersedes hdiutil, which older systems still need.
+bool hasDiskutilImage()
+{
+    static const bool has = run(diskutil, {u"image"_s, u"attach"_s, u"--help"_s}, 10'000).code == 0;
+    return has;
+}
+
+Ran attachImage(const QString &dmg, const QString &mount)
+{
+    if (hasDiskutilImage())
+        return run(diskutil, {u"image"_s, u"attach"_s, u"--readOnly"_s, u"--nobrowse"_s,
+                              u"--mountPoint"_s, mount, dmg});
+    return run(hdiutil, {u"attach"_s, u"-nobrowse"_s, u"-readonly"_s, u"-noautoopen"_s,
+                         u"-mountpoint"_s, mount, dmg});
+}
+
+void detachImage(const QString &mount)
+{
+    if (hasDiskutilImage())
+        run(diskutil, {u"eject"_s, u"force"_s, mount});
+    else
+        run(hdiutil, {u"detach"_s, mount, u"-force"_s});
+}
+
 QString plistValue(const QString &bundle, const QString &key)
 {
     return QSettings(bundle + u"/Contents/Info.plist"_s, QSettings::NativeFormat)
@@ -186,15 +213,13 @@ Applied replaceBundle(const QString &bundle, const QString &dmg, const QString &
 #if defined(Q_OS_MACOS)
     const QFileInfo target(bundle);
     const QString mount = QFileInfo(dmg).absolutePath() + u"/mount"_s;
-    const QString hdiutil = u"/usr/bin/hdiutil"_s;
-    run(hdiutil, {u"detach"_s, mount, u"-force"_s});
+    detachImage(mount);
     QDir().mkpath(mount);
-    Ran r = run(hdiutil, {u"attach"_s, u"-nobrowse"_s, u"-readonly"_s, u"-noautoopen"_s,
-                          u"-mountpoint"_s, mount, dmg});
+    Ran r = attachImage(dmg, mount);
     if (r.code != 0)
         return failed(u"Couldn't open the disk image: %1"_s.arg(tail(r.out)));
     const auto detach = qScopeGuard([&] {
-        run(hdiutil, {u"detach"_s, mount, u"-force"_s});
+        detachImage(mount);
         QDir().rmdir(mount);
     });
 
