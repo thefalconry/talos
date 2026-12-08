@@ -359,6 +359,10 @@ C.ApplicationWindow {
         settingsOpen = false
         chatPage.openModelPicker()
     }
+    function openRoleModelPicker(role) {
+        settingsOpen = false
+        chatPage.openRoleModelPicker(role)
+    }
 
     function toggleSidebar() {
         App.prefs.sidebarOpen = !App.prefs.sidebarOpen
@@ -420,6 +424,7 @@ C.ApplicationWindow {
     Connections {
         target: App.session
         function onModelPickerRequested() { root.openModelPicker() }
+        function onRoleModelPickerRequested(role) { root.openRoleModelPicker(role) }
         function onSelectionChanged() {
             if (root.pendingShare && App.session.selectedChatId !== "") {
                 const share = root.pendingShare

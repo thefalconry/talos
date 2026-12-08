@@ -35,6 +35,7 @@
 #endif
 
 #include <QCryptographicHash>
+#include <QJSEngine>
 #include <QJsonDocument>
 #include <QProcess>
 #include <QSignalSpy>
@@ -1472,6 +1473,44 @@ private slots:
         // ...and anything that isn't one of these still is.
         session.send(u"/etc/hosts looks odd"_s, {}, {});
         QTRY_COMPARE_WITH_TIMEOUT(mock.state()["sent"_L1].toArray().size(), 1, 5000);
+    }
+
+    void heartbeatModelFromTheComposer()
+    {
+        QTemporaryDir home, mockDir;
+        Mock mock;
+        if (!mock.start({u"--token"_s, u"tok"_s}, mockDir.path()))
+            QSKIP("node is not available");
+        Store store(home.path());
+        Session session(&store);
+        QJSEngine js;
+        session.setScriptEngine(&js);
+        QSignalSpy picker(&session, &Session::roleModelPickerRequested);
+        session.applyProfile(mock.profile());
+        QTRY_COMPARE_WITH_TIMEOUT(session.conn(), int(Session::Connected), 10'000);
+        QTRY_COMPARE_WITH_TIMEOUT(session.selectedChatId(), u"d_welcome"_s, 5000);
+
+        session.send(u"/model --role heartbeat"_s, {}, {});
+        QCOMPARE(picker.count(), 1);
+        QCOMPARE(picker.first().first().toString(), u"heartbeat"_s);
+        session.send(u"/model --role=Heartbeat"_s, {}, {});
+        QCOMPARE(picker.count(), 2);
+        session.send(u"/model --role dream"_s, {}, {});
+        QCOMPARE(picker.count(), 2);
+        QVERIFY(mock.state()["sent"_L1].toArray().isEmpty());
+
+        QJSValue cb = js.evaluate(u"(function (r) { got = r })"_s);
+        session.fetchRoleModels(u"heartbeat"_s, cb);
+        QTRY_VERIFY_WITH_TIMEOUT(js.globalObject().hasProperty(u"got"_s), 5000);
+        const QVariantMap got = js.globalObject().property(u"got"_s).toVariant().toMap();
+        QVERIFY(got.value(u"supported"_s).toBool());
+        QCOMPARE(got.value(u"model"_s).toString(), QString());
+        QCOMPARE(got.value(u"backend"_s).toString(), u"claude"_s);
+        QVERIFY(!got.value(u"models"_s).toList().isEmpty());
+
+        const QString pick = got.value(u"models"_s).toList().first().toMap().value(u"id"_s).toString();
+        session.updateConfig({{u"heartbeatModel"_s, pick}}, {});
+        QTRY_COMPARE_WITH_TIMEOUT(session.daemonConfig().value(u"heartbeatModel"_s).toString(), pick, 5000);
     }
 
     void pairLinkLabel()
