@@ -58,7 +58,16 @@ public final class Notify {
             .setContentText(body)
             .setStyle(new Notification.BigTextStyle().bigText(body))
             .setAutoCancel(true)
-            .setContentIntent(tap);
+            .setContentIntent(tap)
+            // A reply can carry anything the assistant was told: on a secure
+            // lock screen show only that one arrived, not what it says.
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(new Notification.Builder(context, CHANNEL)
+                .setSmallIcon(smallIcon(context))
+                .setColor(ACCENT)
+                .setContentTitle("Talos")
+                .setContentText("New message")
+                .build());
         if (forChat)
             builder.setCategory(Notification.CATEGORY_MESSAGE);
         manager.notify(id, builder.build());
