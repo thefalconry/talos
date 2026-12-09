@@ -8,7 +8,7 @@
 %global debug_package %{nil}
 
 Name:           talos
-Version:        1.0.8
+Version:        1.0.9
 Release:        1%{?dist}
 Summary:        Desktop client for the Talon agent
 
@@ -68,6 +68,11 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/dev.talos.client.desk
 %{_datadir}/icons/hicolor/scalable/apps/dev.talos.client.svg
 
 %changelog
+* Wed Dec 09 2026 RisenID <94130108+RisenID@users.noreply.github.com> - 1.0.9-1
+- Every slash command shows and the list scrolls; /model --role heartbeat
+  picks the heartbeat's model; desktops report uptime, load, memory and
+  disk in the mesh status; macOS updates mount with diskutil image
+
 * Mon Dec 07 2026 RisenID <94130108+RisenID@users.noreply.github.com> - 1.0.8-1
 - Messages keep their line breaks and show _underscores_ as italics, so
   reports like /usage read line by line; updates always come from
