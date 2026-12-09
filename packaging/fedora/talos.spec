@@ -8,7 +8,7 @@
 %global debug_package %{nil}
 
 Name:           talos
-Version:        1.0.9
+Version:        1.0.10
 Release:        1%{?dist}
 Summary:        Desktop client for the Talon agent
 
@@ -68,6 +68,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/dev.talos.client.desk
 %{_datadir}/icons/hicolor/scalable/apps/dev.talos.client.svg
 
 %changelog
+* Wed Dec 09 2026 RisenID <94130108+RisenID@users.noreply.github.com> - 1.0.10-1
+- Settings > Agent can pick the heartbeat's model
+
 * Wed Dec 09 2026 RisenID <94130108+RisenID@users.noreply.github.com> - 1.0.9-1
 - Every slash command shows and the list scrolls; /model --role heartbeat
   picks the heartbeat's model; desktops report uptime, load, memory and
