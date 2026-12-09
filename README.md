@@ -278,7 +278,7 @@ script) sign it with a Developer ID and notarise the image.
 
 | CMake option | Meaning |
 | --- | --- |
-| `TALOS_UPDATE_REPO` | GitHub `owner/repo` whose releases the updater watches. Empty by default; it can also be set in Settings |
+| `TALOS_UPDATE_REPO` | GitHub `owner/repo` whose releases the updater watches (default `thefalconry/talos`) |
 | `TALOS_BUILD_TESTS` | Build the tests (default on) |
 
 ## Connecting

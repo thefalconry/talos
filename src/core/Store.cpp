@@ -95,7 +95,6 @@ QVariantMap defaultPrefs()
         {u"voiceName"_s, QString()},
         {u"voiceRate"_s, 0.0},
         // Updates
-        {u"updateRepo"_s, QStringLiteral(TALOS_UPDATE_REPO)},
         {u"updateAutoCheck"_s, true},
         {u"updateSkipped"_s, QString()},     // a release the user passed over
         {u"haptics"_s, true},                // a tick under the finger (phones)

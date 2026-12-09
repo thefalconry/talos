@@ -2187,20 +2187,12 @@
         <translation>Comprobando…</translation>
     </message>
     <message>
-        <source>No update source is set</source>
-        <translation>No hay ninguna fuente de actualizaciones configurada</translation>
-    </message>
-    <message>
         <source>The update check failed</source>
         <translation>Falló la comprobación de actualizaciones</translation>
     </message>
     <message>
         <source>Talos %1</source>
         <translation>Talos %1</translation>
-    </message>
-    <message>
-        <source>You are on %1. Name the repository that publishes this app&apos;s releases below.</source>
-        <translation>Tienes la versión %1. Indica abajo el repositorio que publica las versiones de esta app.</translation>
     </message>
     <message>
         <source>Checked against the release&apos;s published SHA-256.</source>
@@ -2261,14 +2253,6 @@
     <message>
         <source>At launch and every six hours. Only looks; never downloads.</source>
         <translation>Al iniciar y cada seis horas. Solo comprueba; nunca descarga.</translation>
-    </message>
-    <message>
-        <source>Release repository</source>
-        <translation>Repositorio de versiones</translation>
-    </message>
-    <message>
-        <source>GitHub owner/name whose releases carry this app.</source>
-        <translation>Propietario/nombre de GitHub cuyas versiones incluyen esta app.</translation>
     </message>
 </context>
 <context>

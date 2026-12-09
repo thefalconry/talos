@@ -482,7 +482,6 @@ void Session::onStreamOpen(int epoch, bool persistPin)
     emit clientReady(m_client);
     refreshChats();
     refreshModels();
-    refreshCommands();
     refreshDevices();
     maybeUpgradeCredential(epoch);
 }
@@ -847,6 +846,8 @@ void Session::onEvent(const QJsonObject &e)
     } else if (kind == "status"_L1) {
         m_status = statusFromJson(e["status"_L1].toObject());
         emit statusChanged();
+        if (hasCapability(u"commands"_s) == m_commandsBuiltIn)
+            refreshCommands();
     } else if (kind == "chat_created"_L1 || kind == "chat_updated"_L1) {
         if (!e["chat"_L1].isObject())
             return;
@@ -933,6 +934,8 @@ void Session::onHello(const QJsonObject &e)
         return;
     m_status = statusFromJson(e["status"_L1].toObject());
     emit statusChanged();
+    // Which commands there are depends on what the daemon just said it can do.
+    refreshCommands();
     setChats(e["chats"_L1].toArray());
     scheduleSnapshot();
 }
@@ -1801,6 +1804,10 @@ void Session::post(const QString &chatId, const QString &text, const QVariantLis
         reply(done, false);
         return;
     }
+    if (attachments.isEmpty() && runRoleModelCommand(chatId, body)) {
+        reply(done, true);
+        return;
+    }
     if (m_commandsBuiltIn && attachments.isEmpty() && runBuiltInCommand(chatId, body)) {
         reply(done, true);
         return;
@@ -1989,6 +1996,56 @@ void Session::fetchChatOptions(const QString &chatId, QJSValue done)
         (*acc)[u"efforts"_s] = r.json["levels"_L1].toArray().toVariantList();
         (*acc)[u"effort"_s] = r.json["active"_L1].toString(u"adaptive"_s);
         finish();
+    });
+}
+
+static QVariantMap configFromJson(const QJsonObject &j);
+
+bool Session::runRoleModelCommand(const QString &chatId, const QString &text)
+{
+    static const QRegularExpression shape(u"^/model\\s+--role(?:\\s+|=)(\\S+)\\s*$"_s,
+                                          QRegularExpression::CaseInsensitiveOption);
+    const auto m = shape.match(text);
+    if (!m.hasMatch())
+        return false;
+    const QString role = m.captured(1).toLower();
+    if (role != "heartbeat"_L1)
+        note(chatId, u"There's no model to pick for \"%1\". Try /model --role heartbeat."_s.arg(role));
+    else
+        emit roleModelPickerRequested(role);
+    return true;
+}
+
+void Session::fetchRoleModels(const QString &role, QJSValue done)
+{
+    if (!m_client) {
+        reply(done, QVariantMap{{u"supported"_s, false}});
+        return;
+    }
+    const int epoch = m_epoch;
+    m_client->get(u"/config"_s, {}, [this, epoch, role, done](const ApiResult &r) {
+        if (epoch != m_epoch)
+            return;
+        if (r.ok()) {
+            m_daemonConfig = configFromJson(r.json);
+            emit daemonConfigChanged();
+        }
+        const QString key = role + u"Model"_s;
+        if (!r.ok() || !m_daemonConfig.value(u"editable"_s).toStringList().contains(key)) {
+            reply(done, QVariantMap{{u"supported"_s, false}, {u"error"_s, r.error}});
+            return;
+        }
+        const QString backend = m_daemonConfig.value(role + u"Backend"_s).toString();
+        m_client->get(u"/models"_s, query({{u"role"_s, role}}),
+                      [this, backend, done](const ApiResult &models) {
+            reply(done, QVariantMap{
+                {u"supported"_s, true},
+                {u"error"_s, models.ok() ? QString() : models.error},
+                {u"backend"_s, backend},
+                {u"model"_s, models.json["active"_L1].toString()},
+                {u"models"_s, models.json["models"_L1].toArray().toVariantList()},
+            });
+        });
     });
 }
 

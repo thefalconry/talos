@@ -400,6 +400,10 @@ Rectangle {
     }
 
     function openModelPicker() { modelPicker.open() }
+    function openRoleModelPicker(role) {
+        roleModelPicker.role = role
+        roleModelPicker.open()
+    }
     function setDraft(text) { composer.setText(text) }
     function acceptShare(text, files) {
         if (text !== "")
@@ -409,6 +413,7 @@ Rectangle {
     }
 
     ModelPicker { id: modelPicker }
+    RoleModelPicker { id: roleModelPicker }
 
     // Drop files anywhere on the conversation to attach them.
     DropArea {

@@ -35,6 +35,7 @@
 #endif
 
 #include <QCryptographicHash>
+#include <QJSEngine>
 #include <QJsonDocument>
 #include <QProcess>
 #include <QSignalSpy>
@@ -324,6 +325,27 @@ private slots:
         QCOMPARE(blocks.value(0).toMap().value(u"code"_s).toString(), u"<img src=x>"_s);
     }
 
+    void markdownAsWritten()
+    {
+        const auto prose = [](const QString &text) {
+            return markdown::split(text).value(0).toMap().value(u"text"_s).toString();
+        };
+        // Each line of a message stays a line, and underscores emphasise
+        // the way they do everywhere else rather than underline.
+        QCOMPARE(prose(u"_All models_\n`5h  ██  42%` resets in 2h"_s),
+                 u"*All models*  \n`5h  ██  42%` resets in 2h"_s);
+        QCOMPARE(prose(u"__bold__, snake_case_name, `_code_`, https://x.org/a_b_c "
+                       "and [l](http://x/_y_)"_s),
+                 u"**bold**, snake_case_name, `_code_`, https://x.org/a_b_c "
+                 "and [l](http://x/_y_)"_s);
+        QCOMPARE(prose(u"a_ stray _ one"_s), u"a_ stray _ one"_s);
+        // Tables, headings and lists are left to Markdown.
+        QCOMPARE(prose(u"| a | b |\n|---|---|\n| 1 | 2 |"_s), u"| a | b |\n|---|---|\n| 1 | 2 |"_s);
+        QCOMPARE(prose(u"Title\n====="_s), u"Title\n====="_s);
+        QCOMPARE(prose(u"# Head\nbody"_s), u"# Head\nbody"_s);
+        QCOMPARE(prose(u"Steps:\n- one\n  more\n- two"_s), u"Steps:\n- one  \n  more\n- two"_s);
+    }
+
     void mathAsText()
     {
         QCOMPARE(math::toUnicode(u"\\alpha^2 + \\frac{1}{n}"_s), u"α² + 1/n"_s);
@@ -429,7 +451,7 @@ private slots:
             return out;
         };
         QCOMPARE(texts(u"# Title\n\nFirst.\nStill first.\n\n\nSecond."_s),
-                 (QStringList{u"# Title"_s, u"First.\nStill first."_s, u"Second."_s}));
+                 (QStringList{u"# Title"_s, u"First.  \nStill first."_s, u"Second."_s}));
         QCOMPARE(texts(u"Steps:\n1. one\n\n2. two\n\n   under two\n\nAfter."_s),
                  (QStringList{u"Steps:\n1. one\n\n2. two\n\n   under two"_s, u"After."_s}));
         QCOMPARE(texts(u"> a\n\n> b\n\nplain\n\n- x\n\n- y"_s),
@@ -1006,6 +1028,40 @@ private slots:
 #endif
     }
 
+    void hostTelemetryFormat()
+    {
+        // The node's own wording, so a status reads the same from either.
+        QCOMPARE(platform::formatBytes(0), u"0 B"_s);
+        QCOMPARE(platform::formatBytes(1023), u"1023 B"_s);
+        QCOMPARE(platform::formatBytes(1024), u"1.0 KB"_s);
+        QCOMPARE(platform::formatBytes(quint64(3.5 * 1024 * 1024 * 1024)), u"3.5 GB"_s);
+        QCOMPARE(platform::formatUptime(12), u"12s"_s);
+        QCOMPARE(platform::formatUptime(240), u"4m0s"_s);
+        QCOMPARE(platform::formatUptime(93784), u"26h3m4s"_s);
+        QCOMPARE(platform::formatUptime(-5), u"0s"_s);
+        QCOMPARE(platform::formatFreeOf(1024, 2048), u"1.0 KB free of 2.0 KB"_s);
+        QCOMPARE(platform::formatFreeOf(1024, 2048, u"C:"_s), u"1.0 KB free of 2.0 KB on C:"_s);
+        QVERIFY(platform::formatFreeOf(1, 0).isEmpty());
+        QVERIFY(platform::formatFreeOf(3, 2).isEmpty());
+    }
+
+    void hostTelemetry()
+    {
+#if defined(Q_OS_ANDROID) || defined(Q_OS_IOS)
+        QSKIP("desktops only");
+#else
+        const QVariantMap info = platform::systemInfo();
+        QVERIFY2(info.value(u"uptime"_s).toString().endsWith(u's'), qPrintable(info.value(u"uptime"_s).toString()));
+        QVERIFY2(info.value(u"memory"_s).toString().contains(u" free of "_s), qPrintable(info.value(u"memory"_s).toString()));
+        QVERIFY2(info.value(u"disk"_s).toString().contains(u" free of "_s), qPrintable(info.value(u"disk"_s).toString()));
+#  if defined(Q_OS_WIN)
+        QVERIFY(!info.contains(u"load"_s)); // Windows has no load average
+#  else
+        QCOMPARE(info.value(u"load"_s).toString().split(u' ').size(), 3);
+#  endif
+#endif
+    }
+
     void thisMac()
     {
 #if !defined(Q_OS_MACOS)
@@ -1478,6 +1534,44 @@ private slots:
         // ...and anything that isn't one of these still is.
         session.send(u"/etc/hosts looks odd"_s, {}, {});
         QTRY_COMPARE_WITH_TIMEOUT(mock.state()["sent"_L1].toArray().size(), 1, 5000);
+    }
+
+    void heartbeatModelFromTheComposer()
+    {
+        QTemporaryDir home, mockDir;
+        Mock mock;
+        if (!mock.start({u"--token"_s, u"tok"_s}, mockDir.path()))
+            QSKIP("node is not available");
+        Store store(home.path());
+        Session session(&store);
+        QJSEngine js;
+        session.setScriptEngine(&js);
+        QSignalSpy picker(&session, &Session::roleModelPickerRequested);
+        session.applyProfile(mock.profile());
+        QTRY_COMPARE_WITH_TIMEOUT(session.conn(), int(Session::Connected), 10'000);
+        QTRY_COMPARE_WITH_TIMEOUT(session.selectedChatId(), u"d_welcome"_s, 5000);
+
+        session.send(u"/model --role heartbeat"_s, {}, {});
+        QCOMPARE(picker.count(), 1);
+        QCOMPARE(picker.first().first().toString(), u"heartbeat"_s);
+        session.send(u"/model --role=Heartbeat"_s, {}, {});
+        QCOMPARE(picker.count(), 2);
+        session.send(u"/model --role dream"_s, {}, {});
+        QCOMPARE(picker.count(), 2);
+        QVERIFY(mock.state()["sent"_L1].toArray().isEmpty());
+
+        QJSValue cb = js.evaluate(u"(function (r) { got = r })"_s);
+        session.fetchRoleModels(u"heartbeat"_s, cb);
+        QTRY_VERIFY_WITH_TIMEOUT(js.globalObject().hasProperty(u"got"_s), 5000);
+        const QVariantMap got = js.globalObject().property(u"got"_s).toVariant().toMap();
+        QVERIFY(got.value(u"supported"_s).toBool());
+        QCOMPARE(got.value(u"model"_s).toString(), QString());
+        QCOMPARE(got.value(u"backend"_s).toString(), u"claude"_s);
+        QVERIFY(!got.value(u"models"_s).toList().isEmpty());
+
+        const QString pick = got.value(u"models"_s).toList().first().toMap().value(u"id"_s).toString();
+        session.updateConfig({{u"heartbeatModel"_s, pick}}, {});
+        QTRY_COMPARE_WITH_TIMEOUT(session.daemonConfig().value(u"heartbeatModel"_s).toString(), pick, 5000);
     }
 
     void pairLinkLabel()

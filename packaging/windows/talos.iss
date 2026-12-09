@@ -7,7 +7,7 @@
 ;   /DSourceDir=<path>     the staging folder that holds talos.exe and deployed Qt DLLs
 
 #ifndef AppVersion
-  #define AppVersion "1.0.7"
+  #define AppVersion "1.0.8"
 #endif
 #ifndef SourceDir
   #define SourceDir "dist\windows"

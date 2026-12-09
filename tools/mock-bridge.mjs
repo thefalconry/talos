@@ -86,11 +86,13 @@ let config = {
   pulseIntervalMs: 300000,
   heartbeat: true,
   heartbeatIntervalMinutes: 60,
+  heartbeatModel: "",
+  heartbeatBackend: "claude",
   dream: true,
 };
 const editable = [
   "model", "botDisplayName", "timezone", "pulse", "pulseIntervalMs",
-  "heartbeat", "heartbeatIntervalMinutes", "dream",
+  "heartbeat", "heartbeatIntervalMinutes", "heartbeatModel", "dream",
 ];
 const plugins = [
   { name: "github", kind: "builtin", enabled: true, source: "config: github" },
@@ -134,13 +136,23 @@ const memoryRows = [
 const commands = [
   { name: "help", description: "All commands" },
   { name: "status", description: "Session info, context usage and stats" },
-  { name: "model", description: "List models; pick one or switch backend", args: "[<n>|<id>|<backend>|default]" },
+  { name: "settings", description: "This chat's model, backend, effort and pulse" },
+  { name: "model", description: "List models; pick one or switch backend", args: "[<n>|<id>|<backend>|default|backend default]" },
   { name: "effort", description: "Show or set thinking effort", args: "[off|low|medium|high|max|adaptive]" },
+  { name: "pulse", description: "Periodic check-ins: on, off, or an interval", args: "[on|off|<interval>]" },
   { name: "stop", description: "Stop the current response" },
   { name: "reset", description: "Clear the session and start fresh" },
-  { name: "memory", description: "What Talon remembers", args: "[<query>|why <id>]" },
+  { name: "ping", description: "Health check" },
+  { name: "usage", description: "Plan limits across every backend" },
+  { name: "mesh", description: "Ping and list mesh devices" },
+  { name: "plugins", description: "List loaded plugins" },
+  { name: "memory", description: "What Talon remembers — list, search, why <id>", args: "[<query>|why <id>|kind <kind>]" },
+  { name: "metrics", description: "Aggregate performance metrics", args: "[all]", admin: true },
+  { name: "doctor", description: "Environment and native-module health", admin: true },
+  { name: "dream", description: "Force memory consolidation", admin: true },
   { name: "restart", description: "Restart the daemon", admin: true },
-  { name: "secret", description: "Store a password via a one-time link", args: "<name>", admin: true },
+  { name: "backup", description: "Snapshots and checkpoints; restore <id>", args: "[status|now|checkpoint <label>|list|show <id>|pin <id>|unpin <id>|restore <id>]", admin: true },
+  { name: "secret", description: "Store a password via a one-time link, not the chat", args: "<name> [what it's for]", admin: true },
 ];
 
 function seedChat(id, title, ageMs, rows) {
@@ -590,6 +602,8 @@ async function handle(req, res) {
       return res.end(item.bytes);
     }
     case "GET /models": {
+      if (url.searchParams.get("role") === "heartbeat")
+        return json(res, 200, { active: config.heartbeatModel, models });
       const chat = chats.get(url.searchParams.get("chatId") ?? "");
       return json(res, 200, { active: chat?.model ?? config.model, models });
     }
@@ -636,6 +650,7 @@ async function handle(req, res) {
       if (req.method === "POST") {
         const body = await readJson(req);
         for (const key of editable) if (key in body) config[key] = body[key];
+        if (typeof config.heartbeatModel === "string") config.heartbeatModel = config.heartbeatModel.trim();
         config.modelDisplay = models.find((m) => m.id === config.model)?.displayName ?? config.model;
         broadcast({ kind: "status", status: status() });
       }

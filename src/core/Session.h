@@ -169,6 +169,10 @@ public:
 
     // ── Per-chat options ────────────────────────────────────────────────────
     Q_INVOKABLE void fetchChatOptions(const QString &chatId, QJSValue done);
+    /// The models a background role (the heartbeat) can run, and the one it
+    /// runs now: {supported, model, backend, models}. `model` is empty while
+    /// the role follows the main model.
+    Q_INVOKABLE void fetchRoleModels(const QString &role, QJSValue done);
     Q_INVOKABLE void setModel(const QString &chatId, const QString &model);
     Q_INVOKABLE void setEffort(const QString &chatId, const QString &effort);
     Q_INVOKABLE void setBackend(const QString &chatId, const QString &backend, QJSValue done);
@@ -196,6 +200,8 @@ public:
     /// Carry out one of the client's own slash commands. False when the
     /// text isn't one, and should be sent as a message.
     bool runBuiltInCommand(const QString &chatId, const QString &text);
+    /// `/model --role heartbeat`: open the picker for that role's model.
+    bool runRoleModelCommand(const QString &chatId, const QString &text);
     void post(const QString &chatId, const QString &text, const QVariantList &attachments,
               QJSValue done);
 
@@ -212,6 +218,7 @@ signals:
     void chatMarksChanged();
     /// A typed command asked for the model and effort picker.
     void modelPickerRequested();
+    void roleModelPickerRequested(const QString &role);
     void daemonConfigChanged();
     void devicesChanged();
     void narrowChanged();

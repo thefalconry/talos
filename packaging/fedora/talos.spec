@@ -8,7 +8,7 @@
 %global debug_package %{nil}
 
 Name:           talos
-Version:        1.0.7
+Version:        1.0.8
 Release:        1%{?dist}
 Summary:        Desktop client for the Talon agent
 
@@ -51,7 +51,6 @@ plugins and skills, and lets this computer join Talon's device mesh.
     -DCMAKE_BUILD_TYPE=Release \
     -DTALOS_BUILD_TESTS=OFF \
     -DCMAKE_SKIP_INSTALL_RPATH=ON \
-    -DTALOS_UPDATE_REPO=thefalconry/talos \
     %{?qt_prefix:-DCMAKE_PREFIX_PATH=%{qt_prefix}}
 %cmake_build
 
@@ -69,6 +68,11 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/dev.talos.client.desk
 %{_datadir}/icons/hicolor/scalable/apps/dev.talos.client.svg
 
 %changelog
+* Mon Dec 07 2026 RisenID <94130108+RisenID@users.noreply.github.com> - 1.0.8-1
+- Messages keep their line breaks and show _underscores_ as italics, so
+  reports like /usage read line by line; updates always come from
+  thefalconry/talos; Windows builds know their own version again
+
 * Wed Nov 25 2026 RisenID <94130108+RisenID@users.noreply.github.com> - 1.0.7-1
 - Updates download and install themselves, then restart Talos; on Android
   the installer opens in the app; the mesh can run commands through Shizuku

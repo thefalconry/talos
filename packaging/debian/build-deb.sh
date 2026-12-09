@@ -20,8 +20,7 @@ if [[ ! -f "$build_dir/talos" && ! -f "$build_dir/bin/talos" ]]; then
     cmake -S "$root" -B "$build_dir" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DTALOS_BUILD_TESTS=OFF \
-        -DCMAKE_SKIP_INSTALL_RPATH=ON \
-        -DTALOS_UPDATE_REPO="${TALOS_UPDATE_REPO:-thefalconry/talos}"
+        -DCMAKE_SKIP_INSTALL_RPATH=ON
     cmake --build "$build_dir" --target talos
 fi
 

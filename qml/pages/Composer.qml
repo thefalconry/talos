@@ -29,7 +29,7 @@ Item {
         if (!t.startsWith("/") || /\s/.test(t))
             return []
         const typed = t.slice(1).toLowerCase()
-        return App.session.commands.filter(c => c.name.startsWith(typed)).slice(0, 8)
+        return App.session.commands.filter(c => c.name.startsWith(typed))
     }
     property int commandIndex: 0
     onCommandMatchesChanged: commandIndex = 0
@@ -135,72 +135,76 @@ Item {
         Rectangle {
             visible: composer.commandMatches.length > 0
             Layout.fillWidth: true
-            implicitHeight: commandList.implicitHeight + 10
+            implicitHeight: commandList.height + 10
             radius: 12
             color: Theme.raised
             border.width: 1
             border.color: Theme.border
 
-            Column {
+            ListView {
                 id: commandList
                 x: 5
                 y: 5
                 width: parent.width - 10
+                height: Math.min(count, 8) * 34
+                clip: true
+                interactive: count > 8
+                boundsBehavior: Flickable.StopAtBounds
+                currentIndex: composer.commandIndex
+                highlightFollowsCurrentItem: false
+                onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+                model: composer.commandMatches
 
-                Repeater {
-                    model: composer.commandMatches
+                delegate: Rectangle {
+                    id: commandRow
+                    required property var modelData
+                    required property int index
+                    width: commandList.width
+                    height: 34
+                    radius: 8
+                    color: index === composer.commandIndex ? Theme.hover : "transparent"
 
-                    Rectangle {
-                        id: commandRow
-                        required property var modelData
-                        required property int index
-                        width: commandList.width
-                        height: 34
-                        radius: 8
-                        color: index === composer.commandIndex ? Theme.hover : "transparent"
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        spacing: 10
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            spacing: 10
-
-                            Text {
-                                text: "/" + commandRow.modelData.name
-                                color: Theme.text
-                                font.family: Theme.mono
-                                font.pixelSize: Theme.small + 1
-                            }
-                            Text {
-                                visible: text !== ""
-                                text: commandRow.modelData.args || ""
-                                color: Theme.textTertiary
-                                font.family: Theme.mono
-                                font.pixelSize: Theme.small
-                                elide: Text.ElideRight
-                                Layout.maximumWidth: commandList.width * 0.35
-                            }
-                            Text {
-                                text: commandRow.modelData.description || ""
-                                color: Theme.textSecondary
-                                font.pixelSize: Theme.small + 1
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                            Text {
-                                visible: commandRow.modelData.admin === true
-                                text: qsTr("operator")
-                                color: Theme.textTertiary
-                                font.pixelSize: Theme.small
-                            }
+                        Text {
+                            text: "/" + commandRow.modelData.name
+                            color: Theme.text
+                            font.family: Theme.mono
+                            font.pixelSize: Theme.small + 1
                         }
-                        MouseHover { onHoveredChanged: if (hovered) composer.commandIndex = commandRow.index }
-                        TapHandler {
-                            onTapped: {
-                                composer.commandIndex = commandRow.index
-                                composer.completeCommand()
-                                input.forceActiveFocus()
-                            }
+                        Text {
+                            visible: text !== ""
+                            text: commandRow.modelData.args || ""
+                            color: Theme.textTertiary
+                            font.family: Theme.mono
+                            font.pixelSize: Theme.small
+                            elide: Text.ElideRight
+                            Layout.maximumWidth: commandList.width * 0.35
+                        }
+                        Text {
+                            text: commandRow.modelData.description || ""
+                            color: Theme.textSecondary
+                            font.pixelSize: Theme.small + 1
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                        Text {
+                            visible: commandRow.modelData.admin === true
+                            text: qsTr("operator")
+                            color: Theme.textTertiary
+                            font.pixelSize: Theme.small
+                        }
+                    }
+                    MouseHover { onHoveredChanged: if (hovered) composer.commandIndex = commandRow.index }
+                    TapHandler {
+                        onTapped: {
+                            composer.commandIndex = commandRow.index
+                            composer.completeCommand()
+                            input.forceActiveFocus()
                         }
                     }
                 }

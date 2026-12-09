@@ -2187,20 +2187,12 @@
         <translation>जाँच रहा है…</translation>
     </message>
     <message>
-        <source>No update source is set</source>
-        <translation>अपडेट का कोई स्रोत तय नहीं है</translation>
-    </message>
-    <message>
         <source>The update check failed</source>
         <translation>अपडेट की जाँच विफल रही</translation>
     </message>
     <message>
         <source>Talos %1</source>
         <translation>Talos %1</translation>
-    </message>
-    <message>
-        <source>You are on %1. Name the repository that publishes this app&apos;s releases below.</source>
-        <translation>आप %1 पर हैं। नीचे वह रिपॉज़िटरी लिखें जो इस ऐप की रिलीज़ प्रकाशित करती है।</translation>
     </message>
     <message>
         <source>Checked against the release&apos;s published SHA-256.</source>
@@ -2261,14 +2253,6 @@
     <message>
         <source>At launch and every six hours. Only looks; never downloads.</source>
         <translation>शुरू होने पर और हर छह घंटे में। सिर्फ़ जाँचता है; कभी डाउनलोड नहीं करता।</translation>
-    </message>
-    <message>
-        <source>Release repository</source>
-        <translation>रिलीज़ रिपॉज़िटरी</translation>
-    </message>
-    <message>
-        <source>GitHub owner/name whose releases carry this app.</source>
-        <translation>GitHub का मालिक/नाम जिसकी रिलीज़ में यह ऐप होता है।</translation>
     </message>
 </context>
 <context>

@@ -40,7 +40,7 @@ class Updater : public QObject
 public:
     explicit Updater(Store *store, QObject *parent = nullptr);
 
-    /// unconfigured | idle | checking | current | available | downloading |
+    /// idle | checking | current | available | downloading |
     /// ready | installing | error
     QString state() const { return m_state; }
     QString currentVersion() const { return QStringLiteral(TALOS_VERSION); }
@@ -90,7 +90,6 @@ private:
     void set(const QString &state, const QString &error = {});
     void verify(const QString &path);
     QString updateDir() const;
-    QString repo() const;
 
     Store *m_store;
     QNetworkAccessManager m_nam;
