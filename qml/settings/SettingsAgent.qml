@@ -16,6 +16,11 @@ Pane {
         App.session.updateConfig(patch, null)
     }
 
+    function modelName(id) {
+        const m = App.session.models.find(m => m.id === id)
+        return m ? m.displayName : id
+    }
+
     Component.onCompleted: App.session.loadConfig()
     Connections {
         target: App.session
@@ -138,6 +143,21 @@ Pane {
             }
         }
         SettingRow {
+            visible: pane.cfg.heartbeat === true
+            title: qsTr("Heartbeat model")
+            subtitle: !pane.can("heartbeatModel")
+                      ? qsTr("This Talon can't change it from here. Update Talon, or set heartbeatModel in talon.json.")
+                      : pane.cfg.heartbeatModel
+                        ? qsTr("Now: %1").arg(pane.modelName(pane.cfg.heartbeatModel))
+                        : qsTr("Now: the same as chats")
+            TButton {
+                compact: true
+                text: qsTr("Change")
+                enabled: pane.can("heartbeatModel")
+                onClicked: heartbeatPicker.open()
+            }
+        }
+        SettingRow {
             title: qsTr("Pulse")
             subtitle: qsTr("Periodic check-ins in group chats on the messaging frontends.")
             TSwitch {
@@ -168,6 +188,8 @@ Pane {
             }
         }
     }
+
+    RoleModelPicker { id: heartbeatPicker; role: "heartbeat" }
 
     Card {
         visible: App.session.conn === Session.Connected
