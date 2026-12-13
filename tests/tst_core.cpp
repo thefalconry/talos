@@ -1597,6 +1597,49 @@ private slots:
         QVERIFY(!call([&](QJSValue cb) { session.startLogin(u"gemini"_s, cb); }).value(u"ok"_s).toBool());
     }
 
+    void pairWhatsAppFromTheComposer()
+    {
+        QTemporaryDir home, mockDir;
+        Mock mock;
+        if (!mock.start({u"--token"_s, u"tok"_s}, mockDir.path()))
+            QSKIP("node is not available");
+        Store store(home.path());
+        Session session(&store);
+        QJSEngine js;
+        session.setScriptEngine(&js);
+        QSignalSpy sheet(&session, &Session::whatsAppSheetRequested);
+        session.applyProfile(mock.profile());
+        QTRY_COMPARE_WITH_TIMEOUT(session.conn(), int(Session::Connected), 10'000);
+        QTRY_COMPARE_WITH_TIMEOUT(session.selectedChatId(), u"d_welcome"_s, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(session.hasCapability(u"whatsapp"_s), 5000);
+
+        session.send(u"/WhatsApp"_s, {}, {});
+        QCOMPARE(sheet.count(), 1);
+        QVERIFY(mock.state()["sent"_L1].toArray().isEmpty());
+
+        const auto call = [&js](auto run) {
+            js.globalObject().deleteProperty(u"got"_s);
+            run(js.evaluate(u"(function (r) { got = r })"_s));
+            QTest::qWaitFor([&js] { return js.globalObject().hasProperty(u"got"_s); }, 6000);
+            return js.globalObject().property(u"got"_s).toVariant().toMap();
+        };
+
+        QVariantMap status = call([&](QJSValue cb) { session.fetchWhatsApp(cb); });
+        QVERIFY(status.value(u"available"_s).toBool());
+        QVERIFY(!status.value(u"linked"_s).toBool());
+
+        QVariantMap started = call([&](QJSValue cb) { session.startWhatsAppPairing(cb); });
+        QVERIFY(started.value(u"ok"_s).toBool());
+        QVERIFY(QByteArray::fromBase64(started.value(u"qrPng"_s).toByteArray()).startsWith("\x89PNG"));
+        QCOMPARE(started.value(u"code"_s).toString(), u"WXYZ-2468"_s);
+
+        QVariantMap finished = call([&](QJSValue cb) { session.finishWhatsAppPairing(cb); });
+        QVERIFY(finished.value(u"ok"_s).toBool());
+        QCOMPARE(finished.value(u"identity"_s).toString(), u"+44 7700 900123"_s);
+        QVERIFY(call([&](QJSValue cb) { session.fetchWhatsApp(cb); }).value(u"linked"_s).toBool());
+        QVERIFY(!call([&](QJSValue cb) { session.startWhatsAppPairing(cb); }).value(u"ok"_s).toBool());
+    }
+
     void authGoesToAnOlderTalon()
     {
         QTemporaryDir home, mockDir;
@@ -1606,13 +1649,17 @@ private slots:
         Store store(home.path());
         Session session(&store);
         QSignalSpy sheet(&session, &Session::loginSheetRequested);
+        QSignalSpy whatsApp(&session, &Session::whatsAppSheetRequested);
         session.applyProfile(mock.profile());
         QTRY_COMPARE_WITH_TIMEOUT(session.conn(), int(Session::Connected), 10'000);
         QTRY_COMPARE_WITH_TIMEOUT(session.selectedChatId(), u"d_welcome"_s, 5000);
 
         session.send(u"/auth"_s, {}, {});
         QTRY_COMPARE_WITH_TIMEOUT(mock.state()["sent"_L1].toArray().size(), 1, 5000);
+        session.send(u"/whatsapp"_s, {}, {});
+        QTRY_COMPARE_WITH_TIMEOUT(mock.state()["sent"_L1].toArray().size(), 2, 5000);
         QCOMPARE(sheet.count(), 0);
+        QCOMPARE(whatsApp.count(), 0);
     }
 
     void pairLinkLabel()

@@ -1804,7 +1804,7 @@ void Session::post(const QString &chatId, const QString &text, const QVariantLis
         reply(done, false);
         return;
     }
-    if (attachments.isEmpty() && (runRoleModelCommand(chatId, body) || runLoginCommand(body))) {
+    if (attachments.isEmpty() && (runRoleModelCommand(chatId, body) || runSheetCommand(body))) {
         reply(done, true);
         return;
     }
@@ -2016,13 +2016,23 @@ bool Session::runRoleModelCommand(const QString &chatId, const QString &text)
     return true;
 }
 
-bool Session::runLoginCommand(const QString &text)
+bool Session::runSheetCommand(const QString &text)
 {
-    static const QRegularExpression shape(u"^/auth\\s*$"_s, QRegularExpression::CaseInsensitiveOption);
-    if (!hasCapability(u"logins"_s) || !shape.match(text).hasMatch())
+    static const QRegularExpression shape(u"^/(auth|whatsapp)\\s*$"_s,
+                                          QRegularExpression::CaseInsensitiveOption);
+    const auto m = shape.match(text);
+    if (!m.hasMatch())
         return false;
-    emit loginSheetRequested();
-    return true;
+    const QString name = m.captured(1).toLower();
+    if (name == "auth"_L1 && hasCapability(u"logins"_s)) {
+        emit loginSheetRequested();
+        return true;
+    }
+    if (name == "whatsapp"_L1 && hasCapability(u"whatsapp"_s)) {
+        emit whatsAppSheetRequested();
+        return true;
+    }
+    return false;
 }
 
 void Session::fetchRoleModels(const QString &role, QJSValue done)
@@ -2248,6 +2258,57 @@ void Session::cancelLogin(const QString &provider)
 {
     if (m_client)
         m_client->post(u"/auth/login/cancel"_s, {{"provider"_L1, provider}}, [](const ApiResult &) {});
+}
+
+void Session::fetchWhatsApp(QJSValue done)
+{
+    if (!m_client) {
+        reply(done, QVariantMap{{u"error"_s, u"Not connected"_s}});
+        return;
+    }
+    m_client->get(u"/whatsapp"_s, {}, [this, done](const ApiResult &r) {
+        QVariantMap out = r.json.toVariantMap();
+        out[u"error"_s] = r.error;
+        reply(done, out);
+    });
+}
+
+void Session::startWhatsAppPairing(QJSValue done)
+{
+    if (!m_client) {
+        reply(done, QVariantMap{{u"ok"_s, false}, {u"error"_s, u"Not connected"_s}});
+        return;
+    }
+    // WhatsApp takes a few seconds to hand out a QR.
+    m_client->post(u"/whatsapp/pair"_s, {}, [this, done](const ApiResult &r) {
+        QVariantMap out = r.json.toVariantMap();
+        out[u"ok"_s] = r.ok() && r.json["ok"_L1].toBool();
+        if (!r.ok())
+            out[u"error"_s] = r.error;
+        reply(done, out);
+    }, 60'000);
+}
+
+void Session::finishWhatsAppPairing(QJSValue done)
+{
+    if (!m_client) {
+        reply(done, QVariantMap{{u"ok"_s, false}, {u"error"_s, u"Not connected"_s}});
+        return;
+    }
+    // Talon answers once the phone scans, or says it's still waiting after two minutes.
+    m_client->post(u"/whatsapp/pair/finish"_s, {}, [this, done](const ApiResult &r) {
+        QVariantMap out = r.json.toVariantMap();
+        out[u"ok"_s] = r.ok() && r.json["ok"_L1].toBool();
+        if (!r.ok())
+            out[u"error"_s] = r.error;
+        reply(done, out);
+    }, 150'000);
+}
+
+void Session::cancelWhatsAppPairing()
+{
+    if (m_client)
+        m_client->post(u"/whatsapp/pair/cancel"_s, {}, [](const ApiResult &) {});
 }
 
 void Session::fetchPlugins(QJSValue done)

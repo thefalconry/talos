@@ -67,6 +67,15 @@ Pane {
             subtitle: qsTr("Sign Claude or Codex in again when a login runs out.")
             onClicked: pane.win.openLogins()
         }
+        SettingRow {
+            visible: (App.session.status.capabilities || []).indexOf("whatsapp") >= 0
+            clickable: true
+            chevron: true
+            iconName: "phone"
+            title: qsTr("WhatsApp")
+            subtitle: qsTr("See whether WhatsApp is linked, or pair a phone.")
+            onClicked: pane.win.openWhatsApp()
+        }
     }
 
     Card {

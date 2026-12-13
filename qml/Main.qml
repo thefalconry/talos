@@ -360,6 +360,7 @@ C.ApplicationWindow {
         chatPage.openModelPicker()
     }
     function openLogins() { loginSheet.open() }
+    function openWhatsApp() { whatsAppSheet.open() }
     function openRoleModelPicker(role) {
         settingsOpen = false
         chatPage.openRoleModelPicker(role)
@@ -427,6 +428,7 @@ C.ApplicationWindow {
         function onModelPickerRequested() { root.openModelPicker() }
         function onRoleModelPickerRequested(role) { root.openRoleModelPicker(role) }
         function onLoginSheetRequested() { root.openLogins() }
+        function onWhatsAppSheetRequested() { root.openWhatsApp() }
         function onSelectionChanged() {
             if (root.pendingShare && App.session.selectedChatId !== "") {
                 const share = root.pendingShare
@@ -551,6 +553,7 @@ C.ApplicationWindow {
     CommandPalette { id: commandPalette }
     ShortcutsSheet { id: shortcuts }
     LoginSheet { id: loginSheet }
+    WhatsAppSheet { id: whatsAppSheet }
     ImageViewer { id: viewer }
     VoiceScreen { id: voiceScreen }
     LinkSheets {

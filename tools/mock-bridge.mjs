@@ -151,7 +151,10 @@ const commands = [
   { name: "doctor", description: "Environment and native-module health", admin: true },
   { name: "dream", description: "Force memory consolidation", admin: true },
   { name: "restart", description: "Restart the daemon", admin: true },
+  { name: "update", description: "Update to the newest release, or pull a dev checkout", args: "[dev|latest] [force]", admin: true },
   { name: "auth", description: "Backend logins; sign Claude or Codex in again", admin: true },
+  { name: "whatsapp", description: "WhatsApp link status; pair it from an app", admin: true },
+  { name: "admin", description: "Stats, errors, chats, logs, cron, pulse; kill <chatId>", args: "[stats|errors|chats|daily|pulse|cron|logs|kill <chatId>]", admin: true },
   { name: "backup", description: "Snapshots and checkpoints; restore <id>", args: "[status|now|checkpoint <label>|list|show <id>|pin <id>|unpin <id>|restore <id>]", admin: true },
   { name: "secret", description: "Store a password via a one-time link, not the chat", args: "<name> [what it's for]", admin: true },
 ];
@@ -275,11 +278,44 @@ const logins = [
   { provider: "codex", label: "Codex", loggedIn: true, expired: false, account: "ChatGPT", summary: "signed in (ChatGPT), refreshed 2d ago", pending: false },
 ];
 
+// WhatsApp pairing: the QR is a made-up pattern; the "phone" scans it after 3 s.
+const whatsapp = { linked: false, pending: false };
+
+function fakeQrPng() {
+  const cells = 29, scale = 8, size = cells * scale;
+  const dark = (x, y) => {
+    const finder = (fx, fy) => x >= fx && x < fx + 7 && y >= fy && y < fy + 7
+      && (x === fx || x === fx + 6 || y === fy || y === fy + 6 || (x >= fx + 2 && x <= fx + 4 && y >= fy + 2 && y <= fy + 4));
+    if (finder(0, 0) || finder(22, 0) || finder(0, 22)) return true;
+    if ((x < 8 && y < 8) || (x > 20 && y < 8) || (x < 8 && y > 20)) return false;
+    return ((x * 7 + y * 13 + x * y) % 5) < 2;
+  };
+  const raw = Buffer.alloc((size * 3 + 1) * size);
+  for (let py = 0; py < size; py++) {
+    const row = py * (size * 3 + 1);
+    for (let px = 0; px < size; px++) {
+      const v = dark(Math.floor(px / scale), Math.floor(py / scale)) ? 0 : 255;
+      raw.fill(v, row + 1 + px * 3, row + 4 + px * 3);
+    }
+  }
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(body));
+    return Buffer.concat([len, body, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0); ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr),
+    chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]).toString("base64");
+}
+
 function status() {
   return {
     app: "talon-bridge", protocol: 1,
     capabilities: ["mesh", "mesh-commands", "plugins-skills", "attachments",
-      ...(noCommands ? [] : ["commands", "logins"])],
+      ...(noCommands ? [] : ["commands", "logins", "whatsapp"])],
     botName: config.botDisplayName, backend: config.backend, model: config.modelDisplay,
     activeChats: chats.size, startedAt,
   };
@@ -703,6 +739,24 @@ async function handle(req, res) {
       const login = logins.find((l) => l.provider === body.provider && l.pending);
       if (login) login.pending = false;
       return json(res, 200, { ok: !!login });
+    }
+    case "GET /whatsapp": return json(res, 200, { available: true, ...whatsapp });
+    case "POST /whatsapp/pair": {
+      if (whatsapp.linked) return json(res, 200, { ok: false, error: "WhatsApp is already linked. Unlink it on the phone first to pair again." });
+      whatsapp.pending = true;
+      return json(res, 200, { ok: true, qrPng: fakeQrPng(), code: "WXYZ-2468" });
+    }
+    case "POST /whatsapp/pair/finish": {
+      if (!whatsapp.pending) return json(res, 200, { ok: false, reason: "none", error: "No pairing is running" });
+      await new Promise((r) => setTimeout(r, 3000));
+      if (!whatsapp.pending) return json(res, 200, { ok: false, reason: "cancelled" });
+      Object.assign(whatsapp, { pending: false, linked: true });
+      return json(res, 200, { ok: true, identity: "+44 7700 900123" });
+    }
+    case "POST /whatsapp/pair/cancel": {
+      const was = whatsapp.pending;
+      whatsapp.pending = false;
+      return json(res, 200, { ok: was });
     }
     case "GET /plugins": return json(res, 200, { plugins });
     case "POST /plugins/toggle": {

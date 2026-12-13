@@ -192,6 +192,14 @@ public:
     /// the sign-in to end: {ok, reason, error}.
     Q_INVOKABLE void finishLogin(const QString &provider, const QString &code, QJSValue done);
     Q_INVOKABLE void cancelLogin(const QString &provider);
+    /// WhatsApp's link: {error, available, linked, pending}. Needs the
+    /// `whatsapp` capability.
+    Q_INVOKABLE void fetchWhatsApp(QJSValue done);
+    /// Starts (or shows the running) pairing: {ok, error, qrPng, code}.
+    Q_INVOKABLE void startWhatsAppPairing(QJSValue done);
+    /// Waits for the phone to scan: {ok, identity, reason, error}.
+    Q_INVOKABLE void finishWhatsAppPairing(QJSValue done);
+    Q_INVOKABLE void cancelWhatsAppPairing();
     Q_INVOKABLE void fetchPlugins(QJSValue done);
     Q_INVOKABLE void togglePlugin(const QString &name, bool enabled, QJSValue done);
     Q_INVOKABLE void fetchSkills(QJSValue done);
@@ -211,7 +219,7 @@ public:
     bool runBuiltInCommand(const QString &chatId, const QString &text);
     /// `/model --role heartbeat`: open the picker for that role's model.
     bool runRoleModelCommand(const QString &chatId, const QString &text);
-    bool runLoginCommand(const QString &text);
+    bool runSheetCommand(const QString &text);
     void post(const QString &chatId, const QString &text, const QVariantList &attachments,
               QJSValue done);
 
@@ -230,6 +238,7 @@ signals:
     void modelPickerRequested();
     void roleModelPickerRequested(const QString &role);
     void loginSheetRequested();
+    void whatsAppSheetRequested();
     void daemonConfigChanged();
     void devicesChanged();
     void narrowChanged();
