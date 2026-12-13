@@ -375,6 +375,11 @@ C.ApplicationWindow {
         App.session.newChat()
     }
 
+    function runInNewChat(text) {
+        settingsOpen = false
+        App.session.askInNewChat(text)
+    }
+
     function openChat(chatId) {
         settingsOpen = false
         App.session.selectChat(chatId)

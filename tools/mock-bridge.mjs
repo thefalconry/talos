@@ -598,6 +598,10 @@ async function handle(req, res) {
         chat.title = body.text.trim().slice(0, 40);
         broadcast({ kind: "chat_updated", chat });
       }
+      if (!noCommands && /^\/update\s+latest\b/i.test(String(body.text).trim())) {
+        addMessage(body.chatId, "assistant", "✅ Already on the latest release (v5.42.0).");
+        return json(res, 202, { ok: true });
+      }
       runTurn(body.chatId, body.text ?? "");
       return json(res, 202, { ok: true });
     }

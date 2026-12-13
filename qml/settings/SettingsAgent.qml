@@ -222,6 +222,17 @@ Pane {
             onClicked: App.session.control("dream", r => pane.win.toast(r.message))
         }
         SettingRow {
+            visible: (App.session.status.capabilities || []).indexOf("commands") >= 0
+            clickable: true
+            iconName: "download"
+            title: qsTr("Update Talon")
+            subtitle: qsTr("Moves Talon to the newest release, the way it was installed, and restarts it. Progress shows in a new chat.")
+            onClicked: pane.win.confirm(
+                qsTr("Update Talon?"),
+                qsTr("Talon checks for a newer release and, if there is one, updates and restarts. Anything it is doing right now is interrupted."),
+                qsTr("Update"), () => pane.win.runInNewChat("/update latest"))
+        }
+        SettingRow {
             clickable: true
             danger: true
             iconName: "power"
