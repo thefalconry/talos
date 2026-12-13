@@ -1804,7 +1804,7 @@ void Session::post(const QString &chatId, const QString &text, const QVariantLis
         reply(done, false);
         return;
     }
-    if (attachments.isEmpty() && runRoleModelCommand(chatId, body)) {
+    if (attachments.isEmpty() && (runRoleModelCommand(chatId, body) || runLoginCommand(body))) {
         reply(done, true);
         return;
     }
@@ -2016,6 +2016,15 @@ bool Session::runRoleModelCommand(const QString &chatId, const QString &text)
     return true;
 }
 
+bool Session::runLoginCommand(const QString &text)
+{
+    static const QRegularExpression shape(u"^/auth\\s*$"_s, QRegularExpression::CaseInsensitiveOption);
+    if (!hasCapability(u"logins"_s) || !shape.match(text).hasMatch())
+        return false;
+    emit loginSheetRequested();
+    return true;
+}
+
 void Session::fetchRoleModels(const QString &role, QJSValue done)
 {
     if (!m_client) {
@@ -2186,6 +2195,59 @@ void Session::control(const QString &action, QJSValue done)
             {u"message"_s, r.ok() ? r.json["message"_L1].toString() : r.error},
         });
     });
+}
+
+void Session::fetchLogins(QJSValue done)
+{
+    if (!m_client) {
+        reply(done, QVariantMap{{u"error"_s, u"Not connected"_s}});
+        return;
+    }
+    m_client->get(u"/auth/logins"_s, {}, [this, done](const ApiResult &r) {
+        reply(done, QVariantMap{{u"error"_s, r.error},
+                                {u"logins"_s, r.json["logins"_L1].toArray().toVariantList()}});
+    });
+}
+
+void Session::startLogin(const QString &provider, QJSValue done)
+{
+    if (!m_client) {
+        reply(done, QVariantMap{{u"ok"_s, false}, {u"error"_s, u"Not connected"_s}});
+        return;
+    }
+    // The CLI takes a moment to print its sign-in page.
+    m_client->post(u"/auth/login"_s, {{"provider"_L1, provider}}, [this, done](const ApiResult &r) {
+        QVariantMap out = r.json.toVariantMap();
+        out[u"ok"_s] = r.ok() && r.json["ok"_L1].toBool();
+        if (!r.ok())
+            out[u"error"_s] = r.error;
+        reply(done, out);
+    }, 60'000);
+}
+
+void Session::finishLogin(const QString &provider, const QString &code, QJSValue done)
+{
+    if (!m_client) {
+        reply(done, QVariantMap{{u"ok"_s, false}, {u"error"_s, u"Not connected"_s}});
+        return;
+    }
+    QJsonObject body{{"provider"_L1, provider}};
+    if (!code.trimmed().isEmpty())
+        body["code"_L1] = code.trimmed();
+    // Talon answers once the CLI exits, or says it's still going after two minutes.
+    m_client->post(u"/auth/login/finish"_s, body, [this, done](const ApiResult &r) {
+        QVariantMap out = r.json.toVariantMap();
+        out[u"ok"_s] = r.ok() && r.json["ok"_L1].toBool();
+        if (!r.ok())
+            out[u"error"_s] = r.error;
+        reply(done, out);
+    }, 150'000);
+}
+
+void Session::cancelLogin(const QString &provider)
+{
+    if (m_client)
+        m_client->post(u"/auth/login/cancel"_s, {{"provider"_L1, provider}}, [](const ApiResult &) {});
 }
 
 void Session::fetchPlugins(QJSValue done)

@@ -183,6 +183,15 @@ public:
     Q_INVOKABLE void loadConfig();
     Q_INVOKABLE void updateConfig(const QVariantMap &patch, QJSValue done);
     Q_INVOKABLE void control(const QString &action, QJSValue done);
+    /// The backends' CLI logins: {error, logins: [{provider, label, loggedIn,
+    /// expired, summary, pending}]}. Needs the `logins` capability.
+    Q_INVOKABLE void fetchLogins(QJSValue done);
+    /// Starts a sign-in: {ok, error, url, code, needsCode}.
+    Q_INVOKABLE void startLogin(const QString &provider, QJSValue done);
+    /// Passes on the code the sign-in page showed, if any, and waits for
+    /// the sign-in to end: {ok, reason, error}.
+    Q_INVOKABLE void finishLogin(const QString &provider, const QString &code, QJSValue done);
+    Q_INVOKABLE void cancelLogin(const QString &provider);
     Q_INVOKABLE void fetchPlugins(QJSValue done);
     Q_INVOKABLE void togglePlugin(const QString &name, bool enabled, QJSValue done);
     Q_INVOKABLE void fetchSkills(QJSValue done);
@@ -202,6 +211,7 @@ public:
     bool runBuiltInCommand(const QString &chatId, const QString &text);
     /// `/model --role heartbeat`: open the picker for that role's model.
     bool runRoleModelCommand(const QString &chatId, const QString &text);
+    bool runLoginCommand(const QString &text);
     void post(const QString &chatId, const QString &text, const QVariantList &attachments,
               QJSValue done);
 
@@ -219,6 +229,7 @@ signals:
     /// A typed command asked for the model and effort picker.
     void modelPickerRequested();
     void roleModelPickerRequested(const QString &role);
+    void loginSheetRequested();
     void daemonConfigChanged();
     void devicesChanged();
     void narrowChanged();

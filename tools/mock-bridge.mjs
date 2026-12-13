@@ -151,6 +151,7 @@ const commands = [
   { name: "doctor", description: "Environment and native-module health", admin: true },
   { name: "dream", description: "Force memory consolidation", admin: true },
   { name: "restart", description: "Restart the daemon", admin: true },
+  { name: "auth", description: "Backend logins; sign Claude or Codex in again", admin: true },
   { name: "backup", description: "Snapshots and checkpoints; restore <id>", args: "[status|now|checkpoint <label>|list|show <id>|pin <id>|unpin <id>|restore <id>]", admin: true },
   { name: "secret", description: "Store a password via a one-time link, not the chat", args: "<name> [what it's for]", admin: true },
 ];
@@ -268,11 +269,17 @@ seedChat("d_old", "Reading list", 45 * day, [
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
+// Backend logins: a Claude sign-in takes any code but "bad"; Codex needs none.
+const logins = [
+  { provider: "claude", label: "Claude", loggedIn: true, expired: true, summary: "login expired — sign in again", pending: false },
+  { provider: "codex", label: "Codex", loggedIn: true, expired: false, account: "ChatGPT", summary: "signed in (ChatGPT), refreshed 2d ago", pending: false },
+];
+
 function status() {
   return {
     app: "talon-bridge", protocol: 1,
     capabilities: ["mesh", "mesh-commands", "plugins-skills", "attachments",
-      ...(noCommands ? [] : ["commands"])],
+      ...(noCommands ? [] : ["commands", "logins"])],
     botName: config.botDisplayName, backend: config.backend, model: config.modelDisplay,
     activeChats: chats.size, startedAt,
   };
@@ -670,6 +677,32 @@ async function handle(req, res) {
       }
       if (body.action === "dream") return json(res, 200, { ok: true, message: "Dream started — consolidating memory." });
       return json(res, 200, { ok: false, message: `Unknown control action: ${body.action}` });
+    }
+    case "GET /auth/logins": return json(res, 200, { logins });
+    case "POST /auth/login": {
+      const body = await readJson(req);
+      const login = logins.find((l) => l.provider === body.provider);
+      if (!login) return json(res, 200, { ok: false, error: `No login called "${body.provider}"` });
+      login.pending = true;
+      return body.provider === "codex"
+        ? json(res, 200, { ok: true, url: "https://auth.openai.com/codex/device", code: "ABCD-EFGH2", needsCode: false })
+        : json(res, 200, { ok: true, url: "https://claude.ai/oauth/authorize?mock=1", needsCode: true });
+    }
+    case "POST /auth/login/finish": {
+      const body = await readJson(req);
+      const login = logins.find((l) => l.provider === body.provider && l.pending);
+      if (!login) return json(res, 200, { ok: false, reason: "none", error: "No sign-in is running" });
+      await new Promise((r) => setTimeout(r, 800));
+      if (body.code === "bad") return json(res, 200, { ok: false, reason: "failed", error: "claude exited with code 1: Invalid code" });
+      Object.assign(login, { pending: false, loggedIn: true, expired: false,
+        summary: login.provider === "codex" ? "signed in (ChatGPT), refreshed 0d ago" : "signed in (max plan), login expires in 364d" });
+      return json(res, 200, { ok: true });
+    }
+    case "POST /auth/login/cancel": {
+      const body = await readJson(req);
+      const login = logins.find((l) => l.provider === body.provider && l.pending);
+      if (login) login.pending = false;
+      return json(res, 200, { ok: !!login });
     }
     case "GET /plugins": return json(res, 200, { plugins });
     case "POST /plugins/toggle": {

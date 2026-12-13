@@ -58,6 +58,15 @@ Pane {
             title: qsTr("Backend: %1").arg(pane.cfg.backend || "")
             subtitle: qsTr("Frontend: %1. Both are chosen in Talon's config file and need a restart to change.").arg(pane.cfg.frontend || "")
         }
+        SettingRow {
+            visible: (App.session.status.capabilities || []).indexOf("logins") >= 0
+            clickable: true
+            chevron: true
+            iconName: "key"
+            title: qsTr("Backend logins")
+            subtitle: qsTr("Sign Claude or Codex in again when a login runs out.")
+            onClicked: pane.win.openLogins()
+        }
     }
 
     Card {

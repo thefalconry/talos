@@ -1547,6 +1547,74 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(session.daemonConfig().value(u"heartbeatModel"_s).toString(), pick, 5000);
     }
 
+    void signInFromTheComposer()
+    {
+        QTemporaryDir home, mockDir;
+        Mock mock;
+        if (!mock.start({u"--token"_s, u"tok"_s}, mockDir.path()))
+            QSKIP("node is not available");
+        Store store(home.path());
+        Session session(&store);
+        QJSEngine js;
+        session.setScriptEngine(&js);
+        QSignalSpy sheet(&session, &Session::loginSheetRequested);
+        session.applyProfile(mock.profile());
+        QTRY_COMPARE_WITH_TIMEOUT(session.conn(), int(Session::Connected), 10'000);
+        QTRY_COMPARE_WITH_TIMEOUT(session.selectedChatId(), u"d_welcome"_s, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(session.hasCapability(u"logins"_s), 5000);
+
+        session.send(u"/auth"_s, {}, {});
+        session.send(u"/AUTH "_s, {}, {});
+        QCOMPARE(sheet.count(), 2);
+        QVERIFY(mock.state()["sent"_L1].toArray().isEmpty());
+
+        const auto call = [&js](auto run) {
+            js.globalObject().deleteProperty(u"got"_s);
+            run(js.evaluate(u"(function (r) { got = r })"_s));
+            QTest::qWaitFor([&js] { return js.globalObject().hasProperty(u"got"_s); }, 5000);
+            return js.globalObject().property(u"got"_s).toVariant().toMap();
+        };
+        const auto claude = [](const QVariantMap &r) {
+            for (const QVariant &l : r.value(u"logins"_s).toList())
+                if (l.toMap().value(u"provider"_s) == u"claude"_s)
+                    return l.toMap();
+            return QVariantMap();
+        };
+
+        QVERIFY(claude(call([&](QJSValue cb) { session.fetchLogins(cb); })).value(u"expired"_s).toBool());
+        QVariantMap started = call([&](QJSValue cb) { session.startLogin(u"claude"_s, cb); });
+        QVERIFY(started.value(u"ok"_s).toBool());
+        QVERIFY(started.value(u"needsCode"_s).toBool());
+        QVERIFY(started.value(u"url"_s).toString().startsWith(u"https://"_s));
+
+        QVariantMap failed = call([&](QJSValue cb) { session.finishLogin(u"claude"_s, u"bad"_s, cb); });
+        QVERIFY(!failed.value(u"ok"_s).toBool());
+        QCOMPARE(failed.value(u"reason"_s).toString(), u"failed"_s);
+
+        QVERIFY(call([&](QJSValue cb) { session.finishLogin(u"claude"_s, u"good#code"_s, cb); })
+                    .value(u"ok"_s).toBool());
+        QVERIFY(!claude(call([&](QJSValue cb) { session.fetchLogins(cb); })).value(u"expired"_s).toBool());
+        QVERIFY(!call([&](QJSValue cb) { session.startLogin(u"gemini"_s, cb); }).value(u"ok"_s).toBool());
+    }
+
+    void authGoesToAnOlderTalon()
+    {
+        QTemporaryDir home, mockDir;
+        Mock mock;
+        if (!mock.start({u"--token"_s, u"tok"_s, u"--no-commands"_s}, mockDir.path()))
+            QSKIP("node is not available");
+        Store store(home.path());
+        Session session(&store);
+        QSignalSpy sheet(&session, &Session::loginSheetRequested);
+        session.applyProfile(mock.profile());
+        QTRY_COMPARE_WITH_TIMEOUT(session.conn(), int(Session::Connected), 10'000);
+        QTRY_COMPARE_WITH_TIMEOUT(session.selectedChatId(), u"d_welcome"_s, 5000);
+
+        session.send(u"/auth"_s, {}, {});
+        QTRY_COMPARE_WITH_TIMEOUT(mock.state()["sent"_L1].toArray().size(), 1, 5000);
+        QCOMPARE(sheet.count(), 0);
+    }
+
     void pairLinkLabel()
     {
         const auto p = profileFromPairLink(

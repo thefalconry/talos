@@ -359,6 +359,7 @@ C.ApplicationWindow {
         settingsOpen = false
         chatPage.openModelPicker()
     }
+    function openLogins() { loginSheet.open() }
     function openRoleModelPicker(role) {
         settingsOpen = false
         chatPage.openRoleModelPicker(role)
@@ -425,6 +426,7 @@ C.ApplicationWindow {
         target: App.session
         function onModelPickerRequested() { root.openModelPicker() }
         function onRoleModelPickerRequested(role) { root.openRoleModelPicker(role) }
+        function onLoginSheetRequested() { root.openLogins() }
         function onSelectionChanged() {
             if (root.pendingShare && App.session.selectedChatId !== "") {
                 const share = root.pendingShare
@@ -548,6 +550,7 @@ C.ApplicationWindow {
 
     CommandPalette { id: commandPalette }
     ShortcutsSheet { id: shortcuts }
+    LoginSheet { id: loginSheet }
     ImageViewer { id: viewer }
     VoiceScreen { id: voiceScreen }
     LinkSheets {
