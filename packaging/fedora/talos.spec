@@ -8,7 +8,7 @@
 %global debug_package %{nil}
 
 Name:           talos
-Version:        1.0.10
+Version:        1.0.11
 Release:        1%{?dist}
 Summary:        Desktop client for the Talon agent
 
@@ -68,6 +68,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/dev.talos.client.desk
 %{_datadir}/icons/hicolor/scalable/apps/dev.talos.client.svg
 
 %changelog
+* Mon Dec 14 2026 RisenID <94130108+RisenID@users.noreply.github.com> - 1.0.11-1
+- /auth signs Talon's backends in again; /whatsapp pairs WhatsApp; Settings > Agent can update Talon
+
 * Wed Dec 09 2026 RisenID <94130108+RisenID@users.noreply.github.com> - 1.0.10-1
 - Settings > Agent can pick the heartbeat's model
 
